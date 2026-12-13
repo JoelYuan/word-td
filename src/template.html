@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>单词塔防 · 单机版</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="board" width="792" height="504"></canvas>
+    <div id="flash"></div>
+    <div id="startOverlay" class="overlay">
+      <div class="card">
+        <h1>单词塔防</h1>
+        <p class="sub">单词怪沿路径进攻基地——炮塔出题，答对齐射，连击越强</p>
+        <select id="tierIn"></select>
+        <div class="help">
+          <b>操作说明</b>
+          <div>单词怪进入炮塔射程 → 右侧出四选一释义题</div>
+          <div>鼠标点击选项 或 键盘 1 / 2 / 3 / 4 作答（每题 8 秒）</div>
+          <div>答对 = 炮塔齐射（连击加成伤害）· 答错/超时 = 连击清零 + 炮塔短路</div>
+          <div>击杀得金币，可升级炮塔（点击升级按钮）· 漏怪扣生命，10 命耗尽游戏结束</div>
+          <div>波次无尽递增：怪更多、更快、更皮</div>
+        </div>
+        <div class="btns"><button id="btnStart" class="primary">开始防守</button></div>
+      </div>
+    </div>
+    <div id="overOverlay" class="overlay" hidden>
+      <div class="card">
+        <h1>基地失守</h1>
+        <p id="overInfo"></p>
+        <div class="btns"><button id="btnRestart" class="primary">再来一局</button></div>
+      </div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="stats">
+      <span>波次 <b id="statWave">-</b></span>
+      <span>金币 <b id="statGold">-</b></span>
+      <span>生命 <b id="statLives">-</b></span>
+      <span>连击 <b id="statCombo">-</b></span>
+      <span>得分 <b id="statScore">-</b></span>
+    </div>
+    <div id="quiz"></div>
+    <div id="qbarWrap"><div id="qbar"></div></div>
+    <div class="twbtns">
+      <button id="tw0" class="tw">炮塔1</button>
+      <button id="tw1" class="tw">炮塔2</button>
+      <button id="tw2" class="tw">炮塔3</button>
+    </div>
+    <div class="ctrl">
+      <button id="btn-pause">暂停</button>
+      <button id="btn-speed">速度 ×1</button>
+    </div>
+    <p class="hint">键盘 1-4 快速作答</p>
+  </aside>
+</div>
+<script>/*__JS__*/</script>
+</body>
+</html>

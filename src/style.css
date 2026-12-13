@@ -1,0 +1,49 @@
+* { box-sizing: border-box; margin: 0; }
+body { background: #0d1117; color: #e8ecf4; font-family: "Noto Sans SC", "PingFang SC", sans-serif; }
+#wrap { display: flex; gap: 14px; max-width: 1090px; margin: 12px auto; padding: 0 10px; align-items: flex-start; }
+#stage { position: relative; }
+#board { background: #14161c; border: 1px solid #2c313c; border-radius: 8px; display: block; }
+
+/* 提示闪现 */
+#flash { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+#flash.show { opacity: 1; }
+#flash.qgood { background: rgba(74,160,85,0.9); }
+#flash.qbad { background: rgba(224,85,69,0.9); }
+
+/* 覆盖层 */
+.overlay { position: absolute; inset: 0; background: rgba(12,14,18,0.88); display: flex; overflow-y: auto; border-radius: 8px; z-index: 5; }
+.overlay[hidden] { display: none; }
+.card { background: #1c2028; border: 1px solid #3a4354; border-radius: 12px; padding: 24px 28px; max-width: 560px; text-align: center; margin: auto; }
+.card h1 { font-size: 26px; margin-bottom: 6px; }
+.card .sub { font-size: 13px; color: #8a93a0; margin-bottom: 14px; }
+.card select { width: 100%; padding: 9px 12px; background: #14161c; color: #e8ecf4; border: 1px solid #3a4354; border-radius: 8px; font-size: 14px; margin-bottom: 12px; }
+.card .help { text-align: left; background: #14161c; border: 1px solid #2c313c; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+.card .help b { display: block; font-size: 12px; color: #b8c0cc; margin-bottom: 6px; }
+.card .help div { font-size: 12px; color: #8a93a0; padding: 2px 0; }
+.card .btns { display: flex; gap: 10px; justify-content: center; }
+button { background: #2c313c; color: #e8ecf4; border: 1px solid #3a4354; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+button:hover { background: #3a4354; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: #4a6fd0; border-color: #5b8ee0; font-weight: bold; }
+button.primary:hover { background: #5b8ee0; }
+
+/* 侧栏 */
+#panel { width: 270px; display: flex; flex-direction: column; gap: 10px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 12px; background: #1c2028; border: 1px solid #2c313c; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #8a93a0; }
+.stats b { color: #e8ecf4; font-size: 14px; }
+#quiz { background: #1c2028; border: 1px solid #2c313c; border-radius: 8px; padding: 14px; min-height: 220px; display: flex; flex-direction: column; gap: 8px; }
+.qwait { color: #6a7280; font-size: 13px; margin: auto; }
+.qhead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 0 2px; }
+.qword { font-size: 26px; font-weight: bold; color: #ffd76a; letter-spacing: 1px; }
+.qread { font-size: 15px; padding: 4px 8px; line-height: 1; }
+.qopt { text-align: left; font-size: 14px; padding: 10px 12px; }
+.qopt b { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; background: #3a4354; border-radius: 4px; font-size: 11px; margin-right: 8px; }
+.qopt.fbgood { background: #2f6b40; border-color: #4aa055; }
+.qopt.fbbad { background: #6b2f2f; border-color: #e05545; }
+#qbarWrap { height: 6px; background: #1c2028; border-radius: 3px; overflow: hidden; }
+#qbar { height: 100%; width: 0%; background: linear-gradient(90deg, #4aa055, #e0b83a); transition: width 0.1s linear; }
+.twbtns { display: flex; flex-direction: column; gap: 6px; }
+.tw { font-size: 12px; }
+.ctrl { display: flex; gap: 8px; }
+.ctrl button { flex: 1; }
+.hint { font-size: 11px; color: #6a7280; text-align: center; }

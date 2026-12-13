@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>单词塔防 · 单机版</title>
+<style>* { box-sizing: border-box; margin: 0; }
+body { background: #0d1117; color: #e8ecf4; font-family: "Noto Sans SC", "PingFang SC", sans-serif; }
+#wrap { display: flex; gap: 14px; max-width: 1090px; margin: 12px auto; padding: 0 10px; align-items: flex-start; }
+#stage { position: relative; }
+#board { background: #14161c; border: 1px solid #2c313c; border-radius: 8px; display: block; }
+
+/* 提示闪现 */
+#flash { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); padding: 6px 16px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+#flash.show { opacity: 1; }
+#flash.qgood { background: rgba(74,160,85,0.9); }
+#flash.qbad { background: rgba(224,85,69,0.9); }
+
+/* 覆盖层 */
+.overlay { position: absolute; inset: 0; background: rgba(12,14,18,0.88); display: flex; overflow-y: auto; border-radius: 8px; z-index: 5; }
+.overlay[hidden] { display: none; }
+.card { background: #1c2028; border: 1px solid #3a4354; border-radius: 12px; padding: 24px 28px; max-width: 560px; text-align: center; margin: auto; }
+.card h1 { font-size: 26px; margin-bottom: 6px; }
+.card .sub { font-size: 13px; color: #8a93a0; margin-bottom: 14px; }
+.card select { width: 100%; padding: 9px 12px; background: #14161c; color: #e8ecf4; border: 1px solid #3a4354; border-radius: 8px; font-size: 14px; margin-bottom: 12px; }
+.card .help { text-align: left; background: #14161c; border: 1px solid #2c313c; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
+.card .help b { display: block; font-size: 12px; color: #b8c0cc; margin-bottom: 6px; }
+.card .help div { font-size: 12px; color: #8a93a0; padding: 2px 0; }
+.card .btns { display: flex; gap: 10px; justify-content: center; }
+button { background: #2c313c; color: #e8ecf4; border: 1px solid #3a4354; border-radius: 8px; padding: 8px 14px; font-size: 13px; cursor: pointer; }
+button:hover { background: #3a4354; }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { background: #4a6fd0; border-color: #5b8ee0; font-weight: bold; }
+button.primary:hover { background: #5b8ee0; }
+
+/* 侧栏 */
+#panel { width: 270px; display: flex; flex-direction: column; gap: 10px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 12px; background: #1c2028; border: 1px solid #2c313c; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #8a93a0; }
+.stats b { color: #e8ecf4; font-size: 14px; }
+#quiz { background: #1c2028; border: 1px solid #2c313c; border-radius: 8px; padding: 14px; min-height: 220px; display: flex; flex-direction: column; gap: 8px; }
+.qwait { color: #6a7280; font-size: 13px; margin: auto; }
+.qhead { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 0 2px; }
+.qword { font-size: 26px; font-weight: bold; color: #ffd76a; letter-spacing: 1px; }
+.qread { font-size: 15px; padding: 4px 8px; line-height: 1; }
+.qopt { text-align: left; font-size: 14px; padding: 10px 12px; }
+.qopt b { display: inline-block; width: 18px; height: 18px; line-height: 18px; text-align: center; background: #3a4354; border-radius: 4px; font-size: 11px; margin-right: 8px; }
+.qopt.fbgood { background: #2f6b40; border-color: #4aa055; }
+.qopt.fbbad { background: #6b2f2f; border-color: #e05545; }
+#qbarWrap { height: 6px; background: #1c2028; border-radius: 3px; overflow: hidden; }
+#qbar { height: 100%; width: 0%; background: linear-gradient(90deg, #4aa055, #e0b83a); transition: width 0.1s linear; }
+.twbtns { display: flex; flex-direction: column; gap: 6px; }
+.tw { font-size: 12px; }
+.ctrl { display: flex; gap: 8px; }
+.ctrl button { flex: 1; }
+.hint { font-size: 11px; color: #6a7280; text-align: center; }</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage">
+    <canvas id="board" width="792" height="504"></canvas>
+    <div id="flash"></div>
+    <div id="startOverlay" class="overlay">
+      <div class="card">
+        <h1>单词塔防</h1>
+        <p class="sub">单词怪沿路径进攻基地——炮塔出题，答对齐射，连击越强</p>
+        <select id="tierIn"></select>
+        <div class="help">
+          <b>操作说明</b>
+          <div>单词怪进入炮塔射程 → 右侧出四选一释义题</div>
+          <div>鼠标点击选项 或 键盘 1 / 2 / 3 / 4 作答（每题 8 秒）</div>
+          <div>答对 = 炮塔齐射（连击加成伤害）· 答错/超时 = 连击清零 + 炮塔短路</div>
+          <div>击杀得金币，可升级炮塔（点击升级按钮）· 漏怪扣生命，10 命耗尽游戏结束</div>
+          <div>波次无尽递增：怪更多、更快、更皮</div>
+        </div>
+        <div class="btns"><button id="btnStart" class="primary">开始防守</button></div>
+      </div>
+    </div>
+    <div id="overOverlay" class="overlay" hidden>
+      <div class="card">
+        <h1>基地失守</h1>
+        <p id="overInfo"></p>
+        <div class="btns"><button id="btnRestart" class="primary">再来一局</button></div>
+      </div>
+    </div>
+  </div>
+  <aside id="panel">
+    <div class="stats">
+      <span>波次 <b id="statWave">-</b></span>
+      <span>金币 <b id="statGold">-</b></span>
+      <span>生命 <b id="statLives">-</b></span>
+      <span>连击 <b id="statCombo">-</b></span>
+      <span>得分 <b id="statScore">-</b></span>
+    </div>
+    <div id="quiz"></div>
+    <div id="qbarWrap"><div id="qbar"></div></div>
+    <div class="twbtns">
+      <button id="tw0" class="tw">炮塔1</button>
+      <button id="tw1" class="tw">炮塔2</button>
+      <button id="tw2" class="tw">炮塔3</button>
+    </div>
+    <div class="ctrl">
+      <button id="btn-pause">暂停</button>
+      <button id="btn-speed">速度 ×1</button>
+    </div>
+    <p class="hint">键盘 1-4 快速作答</p>
+  </aside>
+</div>
+<script>/* 单词塔防引擎：纯逻辑层。浏览器挂 window.WordTD，Node 走 module.exports。
+ * 机制：单词怪沿蛇形路径进攻基地；炮塔射程内出题（英文词→四选一中文释义），
+ * 答对 = 炮塔齐射（连击加成），答错/超时 = 连击清零 + 炮塔短路。
+ * 波次无尽递增；金币升级炮塔；漏怪扣生命。 */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.WordTD = factory();
+})(typeof self !== 'undefined' ? self : globalThis, function () {
+  'use strict';
+
+  const CELL = 24, COLS = 33, ROWS = 21;
+  const W = COLS * CELL, H = ROWS * CELL;
+  const QUIT_TIME = 480;        // 答题限时：8 秒（480 拍）
+  const TOWER_CD = 90;          // 炮塔自动开火间隔
+  const STUN_TICKS = 90;        // 答错炮塔短路
+  const WAVE_GAP = 90;          // 波次间歇
+  const START_GOLD = 40, START_LIVES = 10;
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 蛇形路径（像素折线）：左上入场，S 形扫过 5 行，右下基地
+  function genPath() {
+    const ys = [3, 7, 11, 15, 19].map(r => r * CELL + CELL / 2);
+    const xL = CELL / 2, xR = W - CELL / 2 - CELL;
+    const pts = [[-20, ys[0]], [xR, ys[0]], [xR, ys[1]], [xL, ys[1]], [xL, ys[2]],
+      [xR, ys[2]], [xR, ys[3]], [xL, ys[3]], [xL, ys[4]], [W - 26, ys[4]]];
+    const segs = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      segs.push({ a: pts[i - 1], b: pts[i], len, from: total });
+      total += len;
+    }
+    return { pts, segs, total };
+  }
+
+  // 折线上取点：dist（像素）→ [x, y]
+  function pointAt(path, dist) {
+    if (dist <= 0) return path.segs[0].a.slice();
+    for (const s of path.segs) {
+      if (dist <= s.from + s.len) {
+        const k = (dist - s.from) / s.len;
+        return [s.a[0] + (s.b[0] - s.a[0]) * k, s.a[1] + (s.b[1] - s.a[1]) * k];
+      }
+    }
+    return path.segs[path.segs.length - 1].b.slice();
+  }
+
+  // 炮塔：3 座，各覆盖相邻两条路径带
+  function genTowers() {
+    const mk = (x, y, range) => ({ x, y, range, level: 1, cd: 0, stun: 0, shots: 0 });
+    const mid = (r1, r2) => ((r1 + r2) / 2) * CELL + CELL / 2;
+    return [
+      mk(W * 0.25, mid(3, 7), 150),
+      mk(W * 0.55, mid(11, 15), 150),
+      mk(W * 0.80, mid(15, 19), 150)
+    ];
+  }
+
+  function towerDamage(t) { return Math.round(6 * (1 + 0.4 * (t.level - 1))); }
+  function towerRange(t) { return t.range + 12 * (t.level - 1); }
+  function upgradeCost(t) { return 30 + 20 * t.level; }
+
+  function newWorld(seed, words) {
+    const rng = mulberry32(seed);
+    const path = genPath();
+    const world = {
+      rng, seed, tick: 0,
+      path, towers: genTowers(),
+      enemies: [], fx: [],
+      wave: 1, spawned: 0, toSpawn: 0, spawnTimer: 0, waveGap: 0,
+      gold: START_GOLD, lives: START_LIVES,
+      combo: 0, maxCombo: 0, kills: 0, score: 0, correct: 0, wrong: 0,
+      question: null, questionCd: 0,
+      over: false, words
+    };
+    startWave(world);
+    return world;
+  }
+
+  function waveCount(n) { return 4 + n; }
+  function enemyHp(n) { return 30 + 12 * (n - 1); }
+  function enemySpeed(n) { return Math.min(1.1, 0.5 + 0.012 * (n - 1)); }
+
+  function startWave(world) {
+    world.toSpawn = waveCount(world.wave);
+    world.spawned = 0;
+    world.spawnTimer = 0;
+  }
+
+  function spawnEnemy(world) {
+    const n = world.wave;
+    const word = world.words[Math.floor(world.rng() * world.words.length)];
+    world.enemies.push({
+      id: world.enemies.length,
+      en: word[0], zh: word[1],
+      dist: 0, hp: enemyHp(n), maxHp: enemyHp(n),
+      speed: enemySpeed(n), alive: true, flash: 0
+    });
+    world.spawned++;
+  }
+
+  // 敌人是否在任何炮塔射程内
+  function inRange(world, e) {
+    const [x, y] = pointAt(world.path, e.dist);
+    for (const t of world.towers) {
+      if (Math.hypot(t.x - x, t.y - y) <= towerRange(t)) return true;
+    }
+    return false;
+  }
+
+  function enemyPos(world, e) { return pointAt(world.path, e.dist); }
+
+  // 出题：射程内最靠前的敌人（dist 最大）
+  function makeQuestion(world) {
+    const cands = world.enemies.filter(e => e.alive && inRange(world, e));
+    if (!cands.length) return;
+    cands.sort((a, b) => b.dist - a.dist);
+    const target = cands[0];
+    // 干扰项：同档词库随机取 3 个不同释义
+    const pool = world.words.filter(w => w[1] !== target.zh);
+    const distractors = [];
+    let guard = 0;
+    while (distractors.length < 3 && guard++ < 200) {
+      const w = pool[Math.floor(world.rng() * pool.length)];
+      if (!distractors.some(d => d[1] === w[1])) distractors.push(w);
+    }
+    const choices = [[target.zh, true], ...distractors.map(w => [w[1], false])];
+    // 洗牌
+    for (let i = choices.length - 1; i > 0; i--) {
+      const j = Math.floor(world.rng() * (i + 1));
+      [choices[i], choices[j]] = [choices[j], choices[i]];
+    }
+    world.question = {
+      enemyId: target.id, en: target.en,
+      choices: choices.map(c => c[0]), correctIdx: choices.findIndex(c => c[1]),
+      deadline: world.tick + QUIT_TIME
+    };
+  }
+
+  // 最近的射程内炮塔（答对时齐射来源）
+  function nearestTower(world, e) {
+    const [x, y] = enemyPos(world, e);
+    let best = null, bd = 1e9;
+    for (const t of world.towers) {
+      const d = Math.hypot(t.x - x, t.y - y);
+      if (d <= towerRange(t) && d < bd) { bd = d; best = t; }
+    }
+    return best;
+  }
+
+  // 答题：choiceIdx ∈ 0..3。返回 { ok, correct, killed, gold }
+  function answer(world, choiceIdx) {
+    const q = world.question;
+    if (!q || world.over) return { ok: false };
+    const correct = choiceIdx === q.correctIdx;
+    const enemy = world.enemies.find(e => e.id === q.enemyId);
+    world.question = null;
+    world.questionCd = 30;
+    if (!correct) {
+      world.combo = 0;
+      world.wrong++;
+      const t = enemy ? nearestTower(world, enemy) : world.towers[0];
+      if (t) t.stun = STUN_TICKS;
+      return { ok: true, correct: false };
+    }
+    world.correct++;
+    world.combo++;
+    world.maxCombo = Math.max(world.maxCombo, world.combo);
+    let killed = false, gold = 0;
+    if (enemy && enemy.alive) {
+      const t = nearestTower(world, enemy);
+      const dmg = Math.round(25 * (1 + 0.15 * (world.combo - 1)) * (t ? 1 + 0.4 * (t.level - 1) : 1));
+      enemy.hp -= dmg;
+      enemy.flash = 8;
+      world.fx.push({ t: 'burst', x: enemyPos(world, enemy)[0], y: enemyPos(world, enemy)[1], life: 20 });
+      if (t) { t.shots++; t.cd = Math.min(t.cd, 20); }
+      if (enemy.hp <= 0) {
+        enemy.alive = false;
+        killed = true;
+        world.kills++;
+        gold = 4 + Math.floor(world.wave / 2);
+        world.gold += gold;
+        world.score += 10 + world.wave;
+        world.fx.push({ t: 'kill', x: enemyPos(world, enemy)[0], y: enemyPos(world, enemy)[1], life: 40 });
+      }
+    }
+    return { ok: true, correct: true, killed, gold };
+  }
+
+  function upgrade(world, idx) {
+    const t = world.towers[idx];
+    if (!t || world.over) return false;
+    const cost = upgradeCost(t);
+    if (world.gold < cost) return false;
+    world.gold -= cost;
+    t.level++;
+    return true;
+  }
+
+  // 推进一拍。返回 'ok' | 'wave_clear' | 'gameover'
+  function stepWorld(world) {
+    if (world.over) return 'gameover';
+    world.tick++;
+
+    // 出怪
+    if (world.waveGap > 0) {
+      world.waveGap--;
+    } else if (world.spawned < world.toSpawn) {
+      if (--world.spawnTimer <= 0) {
+        spawnEnemy(world);
+        world.spawnTimer = 45;
+      }
+    }
+
+    // 敌人推进 / 漏怪
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      if (e.flash > 0) e.flash--;
+      e.dist += e.speed;
+      if (e.dist >= world.path.total) {
+        e.alive = false;
+        world.lives--;
+        world.fx.push({ t: 'leak', x: world.path.pts[world.path.pts.length - 1][0], y: world.path.pts[world.path.pts.length - 1][1], life: 30 });
+        if (world.question && world.question.enemyId === e.id) world.question = null;
+        if (world.lives <= 0) {
+          world.over = true;
+          return 'gameover';
+        }
+      }
+    }
+
+    // 炮塔自动开火（射程内最前敌人）
+    for (const t of world.towers) {
+      if (t.stun > 0) { t.stun--; continue; }
+      if (--t.cd <= 0) {
+        let target = null;
+        for (const e of world.enemies) {
+          if (!e.alive) continue;
+          const [x, y] = enemyPos(world, e);
+          if (Math.hypot(t.x - x, t.y - y) <= towerRange(t) && (!target || e.dist > target.dist)) target = e;
+        }
+        if (target) {
+          target.hp -= towerDamage(t);
+          target.flash = 6;
+          t.cd = TOWER_CD;
+          const [x, y] = enemyPos(world, target);
+          world.fx.push({ t: 'shot', x1: t.x, y1: t.y, x2: x, y2: y, life: 8 });
+          if (target.hp <= 0) {
+            target.alive = false;
+            world.kills++;
+            const gold = 2 + Math.floor(world.wave / 3);
+            world.gold += gold;
+            world.score += 5;
+            world.fx.push({ t: 'kill', x, y, life: 40 });
+            if (world.question && world.question.enemyId === target.id) world.question = null;
+          }
+        } else t.cd = 10;
+      }
+    }
+
+    // 出题（无题 + 有目标 + 冷却完）
+    if (!world.question && --world.questionCd <= 0) makeQuestion(world);
+    // 题目失效（目标死亡/漏走/超时）
+    if (world.question) {
+      const e = world.enemies.find(x => x.id === world.question.enemyId);
+      if (!e || !e.alive || world.tick > world.question.deadline) {
+        if (e && e.alive && world.tick > world.question.deadline) {
+          world.combo = 0; world.wrong++;
+        }
+        world.question = null;
+        world.questionCd = 20;
+      }
+    }
+
+    // 特效寿命
+    world.fx = world.fx.filter(f => --f.life > 0);
+    world.enemies = world.enemies.filter(e => e.alive);
+
+    // 波次清空 → 下一波
+    if (world.spawned >= world.toSpawn && world.enemies.length === 0 && world.waveGap === 0) {
+      world.gold += 15 + 3 * world.wave;
+      world.score += 30;
+      world.wave++;
+      startWave(world);
+      world.waveGap = WAVE_GAP;
+      return 'wave_clear';
+    }
+    return 'ok';
+  }
+
+  return {
+    CELL, COLS, ROWS, W, H, QUIT_TIME, TOWER_CD, START_GOLD, START_LIVES,
+    mulberry32, genPath, pointAt, newWorld, stepWorld, answer, upgrade,
+    towerDamage, towerRange, upgradeCost, inRange, enemyPos, waveCount
+  };
+});
+/* 单词塔防表现层：Canvas 渲染 + 出题面板 + 波次控制。引擎见 engine.js（window.WordTD）。 */
+(function () {
+  'use strict';
+  const DATA = {"tiers":{"primary":{"label":"小学 · 基础词汇","words":[["cat","猫"],["dog","狗"],["apple","苹果"],["book","书"],["water","水"],["milk","牛奶"],["sun","太阳"],["moon","月亮"],["star","星星"],["tree","树"],["flower","花"],["bird","鸟"],["fish","鱼"],["egg","鸡蛋"],["rice","米饭"],["hand","手"],["eye","眼睛"],["ear","耳朵"],["nose","鼻子"],["mouth","嘴"],["foot","脚"],["head","头"],["red","红色"],["blue","蓝色"],["green","绿色"],["yellow","黄色"],["black","黑色"],["white","白色"],["father","爸爸"],["mother","妈妈"],["boy","男孩"],["girl","女孩"],["man","男人"],["woman","女人"],["house","房子"],["door","门"],["window","窗户"],["table","桌子"],["chair","椅子"],["bed","床"],["car","汽车"],["bus","公共汽车"],["train","火车"],["bike","自行车"],["hat","帽子"],["shoe","鞋"]]},"junior":{"label":"初中 · 课标词汇","words":[["teacher","老师"],["student","学生"],["family","家庭"],["city","城市"],["village","村庄"],["street","街道"],["hospital","医院"],["bank","银行"],["market","市场"],["farm","农场"],["animal","动物"],["horse","马"],["sheep","绵羊"],["chicken","鸡"],["meat","肉"],["bread","面包"],["tea","茶"],["coffee","咖啡"],["juice","果汁"],["breakfast","早餐"],["lunch","午餐"],["dinner","晚餐"],["weather","天气"],["rain","雨"],["snow","雪"],["wind","风"],["cloud","云"],["spring","春天"],["summer","夏天"],["autumn","秋天"],["winter","冬天"],["morning","早晨"],["afternoon","下午"],["night","夜晚"],["week","星期"],["month","月"],["year","年"],["time","时间"],["hour","小时"],["minute","分钟"],["money","钱"],["price","价格"],["job","工作"],["office","办公室"],["factory","工厂"],["airport","机场"],["station","车站"],["bridge","桥"],["island","岛屿"],["mountain","山"],["river","河流"],["sea","大海"]]},"senior":{"label":"高中 · 课标词汇","words":[["education","教育"],["knowledge","知识"],["science","科学"],["history","历史"],["culture","文化"],["language","语言"],["government","政府"],["economy","经济"],["society","社会"],["population","人口"],["environment","环境"],["pollution","污染"],["climate","气候"],["energy","能量"],["technology","技术"],["development","发展"],["research","研究"],["experiment","实验"],["opinion","观点"],["decision","决定"],["success","成功"],["failure","失败"],["effort","努力"],["experience","经验"],["confidence","自信"],["independent","独立的"],["responsible","负责的"],["available","可用的"],["important","重要的"],["necessary","必要的"],["possible","可能的"],["common","常见的"],["modern","现代的"],["traditional","传统的"],["natural","自然的"],["personal","个人的"],["public","公共的"],["private","私人的"],["physical","身体的"],["mental","心理的"],["emotional","情感的"],["achieve","实现"],["improve","改善"],["reduce","减少"],["increase","增加"],["protect","保护"],["connect","连接"],["communicate","交流"],["encourage","鼓励"],["prevent","预防"],["suggest","建议"]]},"cet":{"label":"四六级 · 核心词汇","words":[["appreciate","感激"],["acknowledge","承认"],["acquire","习得"],["adapt","适应"],["advocate","提倡"],["allocate","分配"],["alternative","替代方案"],["analyze","分析"],["anticipate","预期"],["apparent","明显的"],["commit","承诺/犯错"],["compensate","补偿"],["complex","复杂的"],["conceal","隐藏"],["conclude","得出结论"],["confine","限制"],["confirm","确认"],["consume","消耗"],["deteriorate","恶化"],["distinguish","区分"],["dominate","支配"],["eliminate","消除"],["emphasize","强调"],["enable","使能够"],["establish","建立"],["estimate","估计"],["expand","扩展"],["explicit","明确的"],["facilitate","促进"],["fluctuate","波动"],["guarantee","保证"],["identify","识别"],["implement","实施"],["imply","暗示"],["investigate","调查"],["maintain","维持"],["negotiate","谈判"],["obtain","获取"],["participate","参与"],["perceive","感知"],["permanent","永久的"],["persist","坚持"],["pursue","追求"],["rational","理性的"],["recover","恢复"],["refine","精炼"],["regulate","调节"],["relocate","搬迁"],["simulate","模拟"],["sincere","真诚的"],["stimulate","刺激"],["surrender","投降"],["tolerate","容忍"],["transfer","转移"],["vulnerable","脆弱的"]]},"ielts":{"label":"雅思托福 · 学术词汇","words":[["abundant","丰富的"],["accelerate","加速"],["aesthetic","审美的"],["ambiguity","歧义"],["analogous","类似的"],["arrogant","傲慢的"],["coherent","连贯的"],["comprehend","理解"],["comprehensive","全面的"],["compromise","妥协"],["concise","简明的"],["contradict","反驳"],["controversial","有争议的"],["crucial","关键的"],["deliberate","故意的"],["desolate","荒凉的"],["diligent","勤奋的"],["dogmatic","教条的"],["eloquent","雄辩的"],["empirical","经验的"],["endorse","赞同"],["enforce","强制执行"],["envision","设想"],["equivalent","相等的"],["inevitable","不可避免的"],["initiative","主动性"],["integrate","整合"],["intricate","复杂精细的"],["intuition","直觉"],["legitimate","合法的"],["meticulous","一丝不苟的"],["obsolete","过时的"],["optimistic","乐观的"],["paradox","悖论"],["pertinent","相关的"],["pragmatic","务实的"],["prevalence","流行"],["profound","深远的"],["proliferate","激增"],["reluctant","不情愿的"],["resilient","有韧性的"],["scope","范围"],["skeptical","怀疑的"],["sporadic","零星的"],["substantial","大量的"],["tedious","乏味的"],["tangible","实际的"],["ubiquitous","无处不在的"],["validate","验证"],["versatile","多面的"],["welfare","福利"]]}}};
+  const W = window.WordTD;
+  const TIER_ORDER = ['primary', 'junior', 'senior', 'cet', 'ielts'];
+  const TIERS = {};
+  TIER_ORDER.forEach(k => { TIERS[k] = DATA.tiers[k].label; });
+
+  let tier = 'junior';
+  let world = null;
+  let running = false, speedIdx = 0;
+  const SPEEDS = [1, 2, 4];
+  let gameOver = false;
+
+  const cv = document.getElementById('board');
+  const ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  // ---------- 存档 ----------
+  function loadBest() {
+    try { return JSON.parse(localStorage.getItem('wordtd_best') || '{}'); } catch (e) { return {}; }
+  }
+  function saveBest(w) {
+    try {
+      const all = loadBest();
+      const cur = all[tier] || { wave: 0, score: 0, combo: 0 };
+      all[tier] = {
+        wave: Math.max(cur.wave, w.wave),
+        score: Math.max(cur.score, w.score),
+        combo: Math.max(cur.combo, w.maxCombo)
+      };
+      localStorage.setItem('wordtd_best', JSON.stringify(all));
+    } catch (e) {}
+  }
+
+  // ---------- 开局 ----------
+  function startGame() {
+    const words = DATA.tiers[tier].words;
+    world = W.newWorld(Date.now() % 1000000, words);
+    buildBg();
+    floats.length = 0;
+    banner = null;
+    fb = null;
+    lastQKey = '';
+    gameOver = false;
+    running = true;
+    $('startOverlay').hidden = true;
+    $('overOverlay').hidden = true;
+    try { localStorage.setItem('wordtd_tier', tier); } catch (e) {}
+    renderPanel();
+  }
+
+  // ---------- 侧栏面板 ----------
+  function renderPanel() {
+    if (!world) return;
+    $('statWave').textContent = world.wave;
+    $('statGold').textContent = world.gold;
+    $('statLives').textContent = world.lives;
+    $('statCombo').textContent = world.combo;
+    $('statCombo').style.color = world.combo >= 5 ? '#ff9d5c' : '';
+    $('statScore').textContent = world.score;
+    // 炮塔升级按钮
+    world.towers.forEach((t, i) => {
+      const btn = $('tw' + i);
+      const cost = W.upgradeCost(t);
+      btn.textContent = `炮塔${i + 1} Lv${t.level}${t.stun > 0 ? ' ·短路' : ''} 升级¥${cost}`;
+      btn.disabled = world.gold < cost;
+    });
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const box = $('quiz');
+    // 答题反馈：800ms 内定格旧题并高亮对错
+    if (fb) {
+      if (Date.now() < fb.until) {
+        const key = 'fb:' + fb.q.en + ':' + fb.chosen;
+        if (key !== lastQKey) {
+          lastQKey = key;
+          box.innerHTML = `<div class="qhead"><span class="qword">${fb.q.en}</span>` +
+            `<button class="qread" title="朗读">${icon}</button></div>` +
+            fb.q.choices.map((c, i) => {
+              let cls = 'qopt';
+              if (i === fb.q.correctIdx) cls += ' fbgood';
+              else if (i === fb.chosen) cls += ' fbbad';
+              return `<button class="${cls}" disabled><b>${i + 1}</b> ${c}</button>`;
+            }).join('');
+          box.querySelector('.qread').onclick = () => speak(fb.q.en);
+        }
+        return;
+      }
+      fb = null;
+      lastQKey = '__reset';
+    }
+    const q = world && world.question;
+    const key = q ? q.enemyId + ':' + q.en : '';
+    if (key === lastQKey) return; // 同一题不重建 DOM（每帧调用）
+    lastQKey = key;
+    if (!q) {
+      box.innerHTML = '<div class="qwait">等待单词怪进入射程…</div>';
+      $('qbar').style.width = '0%';
+      return;
+    }
+    box.innerHTML = `<div class="qhead"><span class="qword">${q.en}</span>` +
+      `<button class="qread" title="朗读">${icon}</button></div>` +
+      q.choices.map((c, i) =>
+        `<button class="qopt" data-i="${i}"><b>${i + 1}</b> ${c}</button>`).join('');
+    box.querySelectorAll('.qopt').forEach(b => {
+      b.onclick = () => doAnswer(+b.dataset.i);
+    });
+    box.querySelector('.qread').onclick = () => speak(q.en);
+    speak(q.en); // 出题即朗读
+  }
+
+  // ---------- 朗读（Web Speech API，浏览器内置零外链） ----------
+  const icon = '🔊';
+  let voiceEn = null;
+  function pickVoice() {
+    try {
+      const vs = speechSynthesis.getVoices();
+      voiceEn = vs.find(v => /^en(-|_)US/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+    } catch (e) {}
+  }
+  try {
+    pickVoice();
+    speechSynthesis.onvoiceschanged = pickVoice;
+  } catch (e) {}
+
+  function speak(text) {
+    try {
+      if (!window.speechSynthesis) return;
+      speechSynthesis.cancel(); // 打断上一读
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'en-US';
+      u.rate = 0.95;
+      if (voiceEn) u.voice = voiceEn;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+  let lastQKey = '';
+
+  let fb = null; // 答题瞬时反馈 { q, chosen, correct, until }
+  function doAnswer(i) {
+    if (!world || !world.question || gameOver || !running) return;
+    const q = world.question;
+    const en = world.enemies.find(e => e.id === q.enemyId);
+    const pos = en ? W.enemyPos(world, en) : [W.W / 2, W.H / 2];
+    const r = W.answer(world, i);
+    if (r.ok && r.correct) {
+      if (r.killed) pushFloat(pos[0], pos[1] - 24, `+${r.gold} 金币`, '#ffd76a');
+      if (world.combo >= 3) pushFloat(pos[0], pos[1] - 42, `连击 ×${world.combo}`, '#ff9d5c');
+      flash('qgood', r.killed ? `击杀 +${r.gold}金币 · 连击${world.combo}` : `命中 · 连击${world.combo}`);
+    } else if (r.ok) {
+      pushFloat(pos[0], pos[1] - 24, '答错', '#e05545');
+      flash('qbad', `答错 · 正确答案：${q.choices[q.correctIdx]}`);
+    }
+    fb = { q, chosen: i, correct: r.correct, until: Date.now() + 800 };
+    renderPanel();
+  }
+
+  let flashTimer = null;
+  function flash(cls, text) {
+    const el = $('flash');
+    el.textContent = text;
+    el.className = 'show ' + cls;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { el.className = ''; }, 1400);
+  }
+
+  // ---------- 渲染 ----------
+  const EN_COLORS = ['#e05545', '#e0b83a', '#4aa055', '#5b8ee0', '#a05de0'];
+
+  // 静态背景（离屏一次绘制：渐变星空 + 路面）
+  let bgCanvas = null;
+  function buildBg() {
+    bgCanvas = document.createElement('canvas');
+    bgCanvas.width = W.W; bgCanvas.height = W.H;
+    const c = bgCanvas.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, W.H);
+    g.addColorStop(0, '#161b26'); g.addColorStop(1, '#10131a');
+    c.fillStyle = g; c.fillRect(0, 0, W.W, W.H);
+    // 星点装饰（固定伪随机）
+    for (let i = 0; i < 90; i++) {
+      const x = (Math.sin(i * 127.1) * 0.5 + 0.5) * W.W;
+      const y = (Math.sin(i * 311.7) * 0.5 + 0.5) * W.H;
+      c.fillStyle = `rgba(150,170,210,${0.05 + (i % 5) * 0.02})`;
+      c.fillRect(x, y, 2, 2);
+    }
+    // 路面
+    c.strokeStyle = '#2c313c'; c.lineWidth = 30;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(world.path.pts[0][0], world.path.pts[0][1]);
+    for (const p of world.path.pts.slice(1)) c.lineTo(p[0], p[1]);
+    c.stroke();
+    c.strokeStyle = '#3a4354'; c.lineWidth = 24;
+    c.stroke();
+  }
+
+  const floats = [];
+  let banner = null;
+  function pushFloat(x, y, text, color) { floats.push({ x, y, text, color, life: 60 }); }
+
+  function draw() {
+    ctx.clearRect(0, 0, W.W, W.H);
+    if (!world) return;
+    if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0);
+
+    // 路径流向（动画虚线指示行进方向）
+    ctx.save();
+    ctx.setLineDash([10, 14]);
+    ctx.lineDashOffset = -(world.tick * 0.6) % 24;
+    ctx.strokeStyle = 'rgba(91,142,224,0.35)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(world.path.pts[0][0], world.path.pts[0][1]);
+    for (const p of world.path.pts.slice(1)) ctx.lineTo(p[0], p[1]);
+    ctx.stroke();
+    ctx.restore();
+
+    // 出怪传送门（脉动环）
+    const sp = world.path.pts[0];
+    const pulse = 10 + Math.sin(world.tick * 0.1) * 3;
+    ctx.strokeStyle = 'rgba(160,93,224,0.7)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(Math.max(sp[0], 4), sp[1], pulse + 8, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 基地城堡（颜色随生命变化 + 城垛）
+    const end = world.path.pts[world.path.pts.length - 1];
+    const hpRatio = world.lives / W.START_LIVES;
+    ctx.fillStyle = hpRatio > 0.5 ? '#4aa055' : hpRatio > 0.25 ? '#e0b83a' : '#e05545';
+    ctx.fillRect(end[0] - 13, end[1] - 16, 24, 30);
+    for (let k = 0; k < 3; k++) ctx.fillRect(end[0] - 13 + k * 9, end[1] - 22, 6, 6);
+    ctx.fillStyle = '#0d1117';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('base', end[0] - 1, end[1] + 2);
+
+    // 炮塔：射程圈 + 底座 + 炮管瞄准 + 炮口火光 + 等级刻度 + 短路烟
+    world.towers.forEach(t => {
+      let tgt = null;
+      for (const e of world.enemies) {
+        if (!e.alive) continue;
+        const [x, y] = W.enemyPos(world, e);
+        if (Math.hypot(t.x - x, t.y - y) <= W.towerRange(t) && (!tgt || e.dist > tgt.dist)) tgt = e;
+      }
+      ctx.fillStyle = t.stun > 0 ? 'rgba(224,85,69,0.06)' : 'rgba(91,142,224,0.08)';
+      ctx.beginPath(); ctx.arc(t.x, t.y, W.towerRange(t), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#39445c';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = t.stun > 0 ? '#8a5a50' : '#5b8ee0';
+      ctx.beginPath(); ctx.arc(t.x, t.y, 10, 0, Math.PI * 2); ctx.fill();
+      if (tgt) {
+        const [x, y] = W.enemyPos(world, tgt);
+        const ang = Math.atan2(y - t.y, x - t.x);
+        ctx.strokeStyle = '#c7d4ea';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(t.x, t.y);
+        ctx.lineTo(t.x + Math.cos(ang) * 16, t.y + Math.sin(ang) * 16);
+        ctx.stroke();
+        if (t.cd > W.TOWER_CD - 8) { // 刚开火的炮口闪光
+          ctx.fillStyle = 'rgba(255,220,120,0.9)';
+          ctx.beginPath();
+          ctx.arc(t.x + Math.cos(ang) * 19, t.y + Math.sin(ang) * 19, 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = '#ffd76a'; // 等级刻度
+      for (let k = 0; k < t.level; k++) ctx.fillRect(t.x - 4 * t.level + k * 8, t.y + 17, 5, 3);
+      if (t.stun > 0) { // 短路烟
+        ctx.fillStyle = `rgba(200,200,210,${0.25 + 0.2 * Math.sin(world.tick * 0.3)})`;
+        ctx.beginPath(); ctx.arc(t.x + 9, t.y - 11, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    });
+
+    // 特效：弹道线 / 齐射金环 / 击毁灰烬+冲击环 / 漏怪红闪
+    for (const f of world.fx) {
+      if (f.t === 'shot') {
+        ctx.strokeStyle = `rgba(120,180,255,${f.life / 8})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(f.x1, f.y1); ctx.lineTo(f.x2, f.y2); ctx.stroke();
+      } else if (f.t === 'burst') {
+        ctx.strokeStyle = `rgba(255,220,120,${f.life / 20})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(f.x, f.y, (20 - f.life) * 1.6, 0, Math.PI * 2); ctx.stroke();
+      } else if (f.t === 'kill') {
+        ctx.strokeStyle = `rgba(255,255,255,${f.life / 40 * 0.5})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(f.x, f.y, (40 - f.life) * 0.9, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = `rgba(160,160,170,${f.life / 40 * 0.7})`;
+        for (let k = 0; k < 6; k++) {
+          const a = k * 1.047 + f.life * 0.02;
+          ctx.beginPath();
+          ctx.arc(f.x + Math.cos(a) * (40 - f.life) * 0.8, f.y + Math.sin(a) * (40 - f.life) * 0.8, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (f.t === 'leak') {
+        ctx.fillStyle = `rgba(224,85,69,${f.life / 30 * 0.5})`;
+        ctx.fillRect(f.x - 24, f.y - 24, 48, 48);
+      }
+    }
+
+    // 敌人：渐变身体 + 朝向眼睛 + 受击闪白 + 血条 + 单词底衬
+    const q = world.question;
+    for (const e of world.enemies) {
+      if (!e.alive) continue;
+      const [x, y] = W.enemyPos(world, e);
+      const [nx, ny] = W.enemyPos(world, { dist: e.dist + 4 });
+      const ang = Math.atan2(ny - y, nx - x);
+      const col = EN_COLORS[e.id % EN_COLORS.length];
+      if (q && q.enemyId === e.id) {
+        ctx.strokeStyle = '#ffd76a';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, 16, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.25)'; // 高光
+      ctx.beginPath(); ctx.arc(x - 3, y - 3, 5, 0, Math.PI * 2); ctx.fill();
+      if (e.flash > 0) { // 受击闪白
+        ctx.fillStyle = `rgba(255,255,255,${e.flash / 10})`;
+        ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.fill();
+      }
+      // 眼睛（朝移动方向）
+      const perp = ang + Math.PI / 2;
+      ctx.fillStyle = '#0d1117';
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(ang) * 4 + Math.cos(perp) * 4 * s,
+                y + Math.sin(ang) * 4 + Math.sin(perp) * 4 * s, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // 血条
+      ctx.fillStyle = '#0d1117';
+      ctx.fillRect(x - 14, y - 20, 28, 4);
+      ctx.fillStyle = e.hp / e.maxHp > 0.35 ? '#4aa055' : '#e05545';
+      ctx.fillRect(x - 14, y - 20, 28 * Math.max(0, e.hp) / e.maxHp, 4);
+      // 单词底衬（奇偶错位两行，聚堆时不互相遮字）
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      const tw = ctx.measureText(e.en).width;
+      const yb = y + (e.id % 2 ? 15 : 30);
+      ctx.fillStyle = 'rgba(13,17,23,0.75)';
+      ctx.fillRect(x - tw / 2 - 3, yb, tw + 6, 14);
+      ctx.fillStyle = '#e8ecf4';
+      ctx.fillText(e.en, x, yb + 11);
+    }
+
+    // 飘字（金币/连击/答错/漏怪）
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const f = floats[i];
+      f.life--; f.y -= 0.6;
+      if (f.life <= 0) { floats.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.min(1, f.life / 30);
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0d1117';
+      ctx.strokeText(f.text, f.x, f.y);
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, f.x, f.y);
+      ctx.globalAlpha = 1;
+    }
+
+    // 波次横幅
+    if (banner) {
+      banner.life--;
+      if (banner.life <= 0) banner = null;
+      else {
+        ctx.globalAlpha = Math.min(1, banner.life / 40);
+        ctx.font = 'bold 28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#0d1117';
+        ctx.strokeText(banner.text, W.W / 2, 60);
+        ctx.fillStyle = '#ffd76a';
+        ctx.fillText(banner.text, W.W / 2, 60);
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // 暂停遮罩
+    if (!running && !gameOver) {
+      ctx.fillStyle = 'rgba(13,17,23,0.55)';
+      ctx.fillRect(0, 0, W.W, W.H);
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e8ecf4';
+      ctx.fillText('已暂停', W.W / 2, W.H / 2);
+    }
+  }
+
+  // ---------- 主循环 ----------
+  function loop() {
+    if (running && world && !gameOver) {
+      const prevLives = world.lives;
+      for (let s = 0; s < SPEEDS[speedIdx]; s++) {
+        const r = W.stepWorld(world);
+        if (r === 'wave_clear') banner = { text: `第 ${world.wave} 波来袭！`, life: 110 };
+        if (r === 'gameover') {
+          gameOver = true;
+          running = false;
+          saveBest(world);
+          showOver();
+          break;
+        }
+      }
+      if (world.lives < prevLives) {
+        const end = world.path.pts[world.path.pts.length - 1];
+        pushFloat(end[0] - 20, end[1] - 30, '-1 生命', '#e05545');
+      }
+      renderPanel();
+      // 答题倒计时条（余量变色：绿 → 黄 → 红）
+      if (world.question) {
+        const left = world.question.deadline - world.tick;
+        const pct = Math.max(0, left / W.QUIT_TIME * 100);
+        const bar = $('qbar');
+        bar.style.width = pct + '%';
+        bar.style.background = pct > 50 ? '#4aa055' : pct > 25 ? '#e0b83a' : '#e05545';
+      }
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function showOver() {
+    const best = loadBest()[tier] || {};
+    $('overInfo').innerHTML =
+      `抵达波次 <b>${world.wave}</b> · 击杀 <b>${world.kills}</b> · 最高连击 <b>${world.maxCombo}</b> · 得分 <b>${world.score}</b><br>` +
+      `本档历史最佳：波次 ${best.wave || 0} · 得分 ${best.score || 0} · 连击 ${best.combo || 0}`;
+    $('overOverlay').hidden = false;
+  }
+
+  // ---------- 交互绑定 ----------
+  $('tierIn').innerHTML = TIER_ORDER.map(k =>
+    `<option value="${k}"${k === tier ? ' selected' : ''}>${TIERS[k]}</option>`).join('');
+  $('tierIn').onchange = () => { tier = $('tierIn').value; };
+  $('btnStart').onclick = startGame;
+  $('btnRestart').onclick = startGame;
+  $('btn-speed').onclick = () => {
+    speedIdx = (speedIdx + 1) % SPEEDS.length;
+    $('btn-speed').textContent = `速度 ×${SPEEDS[speedIdx]}`;
+  };
+  $('btn-pause').onclick = () => {
+    running = !running;
+    $('btn-pause').textContent = running ? '暂停' : '继续';
+  };
+  [0, 1, 2].forEach(i => { $('tw' + i).onclick = () => { W.upgrade(world, i); renderPanel(); }; });
+
+  // 键盘 1-4 答题
+  document.addEventListener('keydown', ev => {
+    const i = ['1', '2', '3', '4'].indexOf(ev.key);
+    if (i >= 0 && world && world.question && running && !gameOver) doAnswer(i);
+  });
+
+  // 初始面板
+  try {
+    const saved = localStorage.getItem('wordtd_tier');
+    if (saved && TIERS[saved]) { tier = saved; $('tierIn').value = saved; }
+  } catch (e) {}
+
+  // 测试钩子
+  window.__game = {
+    state: () => ({
+      wave: world ? world.wave : 0, tick: world ? world.tick : 0,
+      gold: world ? world.gold : 0, lives: world ? world.lives : 0,
+      combo: world ? world.combo : 0, maxCombo: world ? world.maxCombo : 0,
+      kills: world ? world.kills : 0, score: world ? world.score : 0,
+      enemies: world ? world.enemies.length : 0,
+      question: world && world.question ? {
+        en: world.question.en, choices: world.question.choices,
+        correctIdx: world.question.correctIdx
+      } : null,
+      towers: world ? world.towers.map(t => ({ level: t.level, stun: t.stun })) : [],
+      running, gameOver, tier
+    }),
+    start: (t) => { if (t && TIERS[t]) tier = t; $('tierIn').value = tier; startGame(); return true; },
+    step: (n) => { for (let i = 0; i < (n || 1); i++) { if (W.stepWorld(world) === 'gameover') { gameOver = true; running = false; saveBest(world); showOver(); break; } } renderPanel(); },
+    answer: (i) => doAnswer(i),
+    upgrade: (i) => W.upgrade(world, i),
+    drainLives: () => { world.lives = 1; world.enemies.forEach(e => { e.dist = world.path.total - 20; e.speed = 3; }); },
+    killAll: () => { world.enemies.forEach(e => { e.alive = false; }); }
+  };
+
+  loop();
+})();</script>
+</body>
+</html>
