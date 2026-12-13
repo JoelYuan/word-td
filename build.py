@@ -16,9 +16,9 @@ def read(rel):
 
 def main():
     data = json.load(open(os.path.join(ROOT, 'data', 'words.json'), encoding='utf-8'))
-    # 自检：五档词库、每档 ≥30 词、[en, zh] 成对且无重复释义
-    need = ['primary', 'junior', 'senior', 'cet', 'ielts']
-    assert set(data['tiers']) == set(need), f'需要 {need} 五档'
+    # 自检：六档词库、每档 ≥30 词、[en, zh] 成对且无重复释义
+    need = ['primary', 'junior', 'senior', 'cet', 'ielts', 'gre']
+    assert set(data['tiers']) == set(need), f'需要 {need} 六档'
     for k, t in data['tiers'].items():
         ws = t['words']
         assert len(ws) >= 30, f'{k} 词量不足 30（{len(ws)}）'

@@ -3,7 +3,7 @@
   'use strict';
   const DATA = __STRATS__;
   const W = window.WordTD;
-  const TIER_ORDER = ['primary', 'junior', 'senior', 'cet', 'ielts'];
+  const TIER_ORDER = ['primary', 'junior', 'senior', 'cet', 'ielts', 'gre'];
   const TIERS = {};
   TIER_ORDER.forEach(k => { TIERS[k] = DATA.tiers[k].label; });
 
